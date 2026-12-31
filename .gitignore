@@ -1,6 +1,8 @@
 bin/
 obj/
 dist/
+release-pkg/
+*.zip
 node_modules/
 .vs/
 *.user

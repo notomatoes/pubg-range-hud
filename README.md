@@ -2,6 +2,12 @@
 
 一款轻量、零干扰的 **Windows 原生置顶透明测距悬浮窗（.NET 8 WPF）**，专为 PUBG（绝地求生）迫击炮手、指挥位与主播打造。纯本地图像识别，不读取游戏内存、不注入进程，待机 CPU 占用接近 `0%`。
 
+## 直接下载（推荐，解压即用）
+
+前往 [**Releases 页面**](https://github.com/notomatoes/pubg-range-hud/releases/latest) 下载最新的 **`PUBGRangeHUD-*-win-x64-portable.zip`**，完整解压后直接双击 `PUBGRangeHUD.exe` 即可运行（已内置 .NET 8 运行库与全部 10 张 4K 预烘焙底图，无需安装任何环境）。
+
+> 提示：PUBG 游戏画面模式请选择 **「无边框窗口」**（Borderless），双击或右键桌面右下角准星托盘图标即可打开配置页面。
+
 ---
 
 ## 核心特性
