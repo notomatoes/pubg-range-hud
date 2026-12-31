@@ -1,0 +1,13 @@
+{
+  "name": "pubg-range-hud",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline map feature pyramid baker for PUBG Range HUD",
+  "scripts": {
+    "bake": "node scripts/bake-maps.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.2"
+  }
+}

@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PUBGRangeHUD.Core", "src\PUBGRangeHUD.Core\PUBGRangeHUD.Core.csproj", "{A6B0223E-53F2-4D4B-A10F-8C9129E91B01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PUBGRangeHUD.App", "src\PUBGRangeHUD.App\PUBGRangeHUD.App.csproj", "{B7C1334F-6403-4E5C-B210-9DA23AF02C02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PUBGRangeHUD.Tests", "tests\PUBGRangeHUD.Tests\PUBGRangeHUD.Tests.csproj", "{C8D24450-7514-4F6D-C321-AEB34B013D03}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A6B0223E-53F2-4D4B-A10F-8C9129E91B01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A6B0223E-53F2-4D4B-A10F-8C9129E91B01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A6B0223E-53F2-4D4B-A10F-8C9129E91B01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A6B0223E-53F2-4D4B-A10F-8C9129E91B01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7C1334F-6403-4E5C-B210-9DA23AF02C02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7C1334F-6403-4E5C-B210-9DA23AF02C02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7C1334F-6403-4E5C-B210-9DA23AF02C02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7C1334F-6403-4E5C-B210-9DA23AF02C02}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8D24450-7514-4F6D-C321-AEB34B013D03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8D24450-7514-4F6D-C321-AEB34B013D03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8D24450-7514-4F6D-C321-AEB34B013D03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8D24450-7514-4F6D-C321-AEB34B013D03}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
