@@ -31,6 +31,7 @@ internal sealed class TrayManager : IDisposable
     public event Action<TriggerMode>? TriggerModeChanged;
     public event Action<RecognitionTargetMode>? TargetModeChanged;
     public event Action? CaptureNowRequested;
+    public event Action? ForceRedetectMapRequested;
     public event Action? NewRoundRequested;
     public event Action? LoadDemoRequested;
     public event Action? OpenSettingsRequested;
@@ -74,6 +75,7 @@ internal sealed class TrayManager : IDisposable
         menu.Items.Add(targetMenu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("立即刷新一次", null, (_, _) => CaptureNowRequested?.Invoke()));
+        menu.Items.Add(new ToolStripMenuItem("强制重识地图 (Ctrl+F8)", null, (_, _) => ForceRedetectMapRequested?.Invoke()));
         menu.Items.Add(new ToolStripMenuItem("新一局（清空数据）", null, (_, _) => NewRoundRequested?.Invoke()));
         menu.Items.Add(new ToolStripMenuItem("载入演示数据", null, (_, _) => LoadDemoRequested?.Invoke()));
         menu.Items.Add(new ToolStripSeparator());

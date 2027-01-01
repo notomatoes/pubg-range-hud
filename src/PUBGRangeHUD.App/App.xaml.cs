@@ -70,6 +70,7 @@ public partial class App : Application
         _settings.ConfigChanged += OnConfigChanged;
         _settings.RequestToggleLock += ToggleLock;
         _settings.RequestCaptureNow += () => TriggerSingleCapture(isManual: true);
+        _settings.RequestForceRedetectMap += TriggerForceRedetectMap;
         _settings.RequestAnalyzeImageFile += AnalyzeImageFile;
         _settings.RequestLoadDemo += LoadDemoData;
         _settings.RequestNewRound += ResetRound;
@@ -108,6 +109,7 @@ public partial class App : Application
             OnConfigChanged(_config);
         });
         _tray.CaptureNowRequested += () => TriggerSingleCapture(isManual: true);
+        _tray.ForceRedetectMapRequested += TriggerForceRedetectMap;
         _tray.NewRoundRequested += () => Dispatcher.Invoke(ResetRound);
         _tray.LoadDemoRequested += () => Dispatcher.Invoke(LoadDemoData);
         _tray.OpenSettingsRequested += () => Dispatcher.Invoke(ShowSettings);
@@ -149,6 +151,13 @@ public partial class App : Application
         if (HotkeyParser.Matches(_config.LockHotkey, 0x4C, vk, ctrl, shift, alt))
         {
             Dispatcher.BeginInvoke(ToggleLock);
+            return;
+        }
+
+        // Force re-detect map + clear old round state (default Ctrl+F8) - always active!
+        if (HotkeyParser.Matches(_config.RedetectMapHotkey, 0x77, vk, ctrl, shift, alt))
+        {
+            TriggerForceRedetectMap();
             return;
         }
 
@@ -245,10 +254,15 @@ public partial class App : Application
 
     private void TriggerSingleCapture(bool isManual)
     {
-        _ = Task.Run(() => CaptureAndProcessOnceAsync(singleShot: true, isManual: isManual));
+        _ = Task.Run(() => CaptureAndProcessOnceAsync(singleShot: true, isManual: isManual, forceRedetectMap: false));
     }
 
-    private Task CaptureAndProcessOnceAsync(bool singleShot, bool isManual)
+    private void TriggerForceRedetectMap()
+    {
+        _ = Task.Run(() => CaptureAndProcessOnceAsync(singleShot: true, isManual: true, forceRedetectMap: true));
+    }
+
+    private Task CaptureAndProcessOnceAsync(bool singleShot, bool isManual, bool forceRedetectMap = false)
     {
         if (Interlocked.CompareExchange(ref _processingFlag, 1, 0) != 0)
             return Task.CompletedTask;
@@ -277,7 +291,7 @@ public partial class App : Application
             });
 
             var (rgba, w, h) = ScreenCapture.CaptureMonitorRgba(_config.MonitorIndex, maxDim: 1280);
-            ProcessFrame(rgba, w, h, singleShot, isManual, sourceNote: "实时截屏");
+            ProcessFrame(rgba, w, h, singleShot, isManual, sourceNote: forceRedetectMap ? "强制重识地图" : "实时截屏", forceRedetectMap: forceRedetectMap);
         }
         catch (Exception ex)
         {
@@ -314,15 +328,25 @@ public partial class App : Application
         });
     }
 
-    private void ProcessFrame(byte[] rgba, int w, int h, bool singleShot, bool isManual, string sourceNote)
+    private void ProcessFrame(byte[] rgba, int w, int h, bool singleShot, bool isManual, string sourceNote, bool forceRedetectMap = false)
     {
-        var result = _engine.AnalyzeFrame(rgba, w, h, _assets, _config, isManualTrigger: isManual);
+        if (forceRedetectMap)
+        {
+            _engine.ResetTracking();
+            _tracker.Reset(_config.MapId);
+            _latestSnapshot = null;
+            _bigMapOpen = false;
+            Dispatcher.BeginInvoke(() => _settings.UpdateDiagnostics("强制重识地图中...", "正在扫描全图并重新匹配当前地图..."));
+        }
+
+        var result = _engine.AnalyzeFrame(rgba, w, h, _assets, _config, isManualTrigger: isManual, forceRedetectMap: forceRedetectMap);
         long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var snapshot = _tracker.Ingest(result, nowMs, singleShot: singleShot);
 
         // Only update HUD when a map is actually detected, or when transitioning into hidden state with existing data
         bool hasVisible = result.Capture == CaptureState.MapVisible;
         _bigMapOpen = hasVisible && result.SourceKind == RecognitionSourceKind.BigMap;
+        bool mapSwitched = false;
         if (hasVisible)
         {
             _latestSnapshot = snapshot;
@@ -330,6 +354,7 @@ public partial class App : Application
             {
                 _config.MapId = result.MapId;
                 ConfigStore.Save(_config);
+                mapSwitched = true;
             }
         }
         else if (_latestSnapshot is not null && !singleShot)
@@ -351,7 +376,8 @@ public partial class App : Application
 
         Dispatcher.BeginInvoke(() =>
         {
-            if (hasVisible || _latestSnapshot is not null) RenderHud();
+            if (mapSwitched) _settings.SyncFromConfig(_config);
+            if (hasVisible || _latestSnapshot is not null || forceRedetectMap) RenderHud();
             _settings.UpdateDiagnostics(
                 $"{MapCatalog.Resolve(snapshot.MapId).NameZh} · {srcLabel}",
                 diagLine);

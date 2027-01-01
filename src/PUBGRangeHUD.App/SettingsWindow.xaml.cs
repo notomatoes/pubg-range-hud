@@ -15,6 +15,7 @@ public partial class SettingsWindow : Window
     public event Action<HudConfig>? ConfigChanged;
     public event Action? RequestToggleLock;
     public event Action? RequestCaptureNow;
+    public event Action? RequestForceRedetectMap;
     public event Action<string>? RequestAnalyzeImageFile;
     public event Action? RequestLoadDemo;
     public event Action? RequestNewRound;
@@ -210,6 +211,7 @@ public partial class SettingsWindow : Window
 
     private void BtnToggleLock_Click(object sender, RoutedEventArgs e) => RequestToggleLock?.Invoke();
     private void BtnCaptureNow_Click(object sender, RoutedEventArgs e) => RequestCaptureNow?.Invoke();
+    private void BtnForceRedetectMap_Click(object sender, RoutedEventArgs e) => RequestForceRedetectMap?.Invoke();
     private void BtnLoadDemo_Click(object sender, RoutedEventArgs e) => RequestLoadDemo?.Invoke();
     private void BtnNewRound_Click(object sender, RoutedEventArgs e) => RequestNewRound?.Invoke();
 

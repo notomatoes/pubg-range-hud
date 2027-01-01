@@ -89,6 +89,7 @@ public sealed class HudConfig
     public RecognitionTargetMode TargetMode { get; set; } = RecognitionTargetMode.BigMapOnly;
     public int Fps { get; set; } = 3;
     public string TriggerHotkey { get; set; } = "F8";
+    public string RedetectMapHotkey { get; set; } = "Ctrl+F8";
     public string LockHotkey { get; set; } = "Ctrl+Shift+L";
     public bool AutoTriggerOnMapKeys { get; set; } = true;
     public bool EnableManualRefreshHotkey { get; set; } = true;

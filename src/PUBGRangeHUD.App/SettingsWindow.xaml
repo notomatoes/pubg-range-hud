@@ -611,7 +611,7 @@
                     <StackPanel>
                         <DockPanel Margin="0,0,0,10">
                             <TextBlock Text="悬浮窗外观与测试" Style="{StaticResource CardTitleStyle}" DockPanel.Dock="Left" />
-                            <TextBlock Text="锁定快捷键：Ctrl + Shift + L" FontSize="11.5" Foreground="#7D8BA1" DockPanel.Dock="Right" />
+                            <TextBlock Text="锁定：Ctrl+Shift+L  ·  强制重识地图：Ctrl+F8" FontSize="11.5" Foreground="#7D8BA1" DockPanel.Dock="Right" />
                         </DockPanel>
 
                         <Grid Margin="0,0,0,12">
@@ -641,6 +641,7 @@
 
                         <WrapPanel Margin="0,0,0,10">
                             <Button Content="立即刷新" Click="BtnCaptureNow_Click" Background="#2563EB" BorderBrush="#3B82F6" Margin="0,0,8,6" />
+                            <Button Content="强制重识地图 (Ctrl+F8)" Click="BtnForceRedetectMap_Click" Background="#D97706" BorderBrush="#F59E0B" Margin="0,0,8,6" />
                             <Button Content="载入 4 排演示" Click="BtnLoadDemo_Click" Margin="0,0,8,6" />
                             <Button Content="导入截图测试" Click="BtnImportImage_Click" Margin="0,0,8,6" />
                             <Button Content="新一局清空" Click="BtnNewRound_Click" Margin="0,0,8,6" />

@@ -545,6 +545,20 @@ public class EngineTests
             var halfSpan = RecognitionEngine.MeasureRulerLine(realCtx, 0.25, 0.50, 0.75, 0.50, elev, 6000);
             Assert.InRange(halfSpan.FlatMeters, 885, 920);
             Assert.Equal(90, halfSpan.Bearing);
+
+            // 3) Force Map Re-detect (Ctrl+F8) test: start stuck on WRONG map (Miramar) with a zoomed-in Erangel capture -> must auto-switch to Baltic_Main!
+            var wrongCfg = new HudConfig
+            {
+                MapId = "Desert_Main",
+                AutoDetectMap = true,
+                TargetMode = RecognitionTargetMode.BigMapOnly,
+                SelfSlot = 1,
+            };
+            var redetected = new RecognitionEngine().AnalyzeFrame(scaled, 1280, 720, assets, wrongCfg, isManualTrigger: true, forceRedetectMap: true);
+            Assert.Equal(CaptureState.MapVisible, redetected.Capture);
+            Assert.Equal("Baltic_Main", redetected.MapId);
+            Assert.Contains(redetected.Players, p => p.Id == 1);
+            Assert.Single(redetected.Markers);
         }
     }
 }

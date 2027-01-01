@@ -794,13 +794,14 @@ public sealed class RecognitionEngine
             best);
     }
 
-    public static (string MapId, double Score)? IdentifyBestMap(
+    public static (string MapId, double Score, double Margin)? IdentifyBestMap(
         byte[] rgba, int width, int height, IReadOnlyDictionary<string, float[]> thumbs128, NormalizedRect? customBigMapRoi = null)
     {
         var rois = DetectBigMapBounds(rgba, width, height, customBigMapRoi);
-        string? bestId = null;
-        double bestScore = -1;
-        foreach (var roi in rois.Take(3))
+        var bestByMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        // Evaluate ALL candidate ROIs (including pubg-94 and full-height!) so 1x full-map switches reliably on 16:9 screens
+        foreach (var roi in rois)
         {
             var patch128 = ResampleRgba(rgba, width, height, 128, 128, roi);
             var (vec, norm) = NormalizeVector(ExtractFeatureMap(patch128, 128, 128));
@@ -808,14 +809,15 @@ public sealed class RecognitionEngine
             foreach (var (id, refVec) in thumbs128)
             {
                 double sc = Dot(vec, refVec);
-                if (sc > bestScore)
-                {
-                    bestScore = sc;
-                    bestId = id;
-                }
+                if (!bestByMap.TryGetValue(id, out double prev) || sc > prev)
+                    bestByMap[id] = sc;
             }
         }
-        return bestId is not null ? (bestId, bestScore) : null;
+        if (bestByMap.Count == 0) return null;
+        var ranked = bestByMap.OrderByDescending(kv => kv.Value).ToList();
+        double top1 = ranked[0].Value;
+        double top2 = ranked.Count > 1 ? ranked[1].Value : 0;
+        return (ranked[0].Key, top1, top1 - top2);
     }
 
     // --- Big Map (M) Registration: supports 1x full map AND 1.1x..14x fullscreen zoomed views ---
@@ -1960,18 +1962,29 @@ public sealed class RecognitionEngine
     // --- Unified Entry Point (Big Map M + N-Expanded Minimap) ---
 
     public FrameRecognitionResult AnalyzeFrame(
-        byte[] rgba, int width, int height, MapAssets assets, HudConfig config, bool isManualTrigger = false)
+        byte[] rgba, int width, int height, MapAssets assets, HudConfig config,
+        bool isManualTrigger = false, bool forceRedetectMap = false)
     {
         var sw = Stopwatch.StartNew();
         string targetMapId = config.MapId;
         bool wantLines = config.EnableWaypointLine;
 
-        if (config.AutoDetectMap && config.TargetMode != RecognitionTargetMode.ExpandedMinimapOnly)
+        if (forceRedetectMap)
+        {
+            ResetTracking();
+        }
+
+        if ((config.AutoDetectMap || forceRedetectMap) &&
+            (forceRedetectMap || config.TargetMode != RecognitionTargetMode.ExpandedMinimapOnly))
         {
             var thumbs = assets.GetAllThumbnails128();
             var bestMap = IdentifyBestMap(rgba, width, height, thumbs, config.CustomBigMapRoi);
-            if (bestMap is { Score: >= 0.42 })
+            if (bestMap is not null &&
+                (bestMap.Value.Score >= 0.42 ||
+                 (bestMap.Value.Score >= 0.34 && bestMap.Value.Margin >= 0.08)))
+            {
                 targetMapId = bestMap.Value.MapId;
+            }
         }
 
         if (_lastMapId != targetMapId)
@@ -1982,27 +1995,34 @@ public sealed class RecognitionEngine
 
         var refMap = assets.GetPyramid(targetMapId);
 
-        // 1. Try Big Map (M)
-        if (config.TargetMode is RecognitionTargetMode.Auto or RecognitionTargetMode.BigMapOnly)
+        // 1. Try Big Map (M) on active/detected map
+        if (forceRedetectMap || config.TargetMode is RecognitionTargetMode.Auto or RecognitionTargetMode.BigMapOnly)
         {
             var bigVp = RegisterBigMap(rgba, width, height, refMap, config.CustomBigMapRoi);
             if (bigVp.Reliable)
             {
-                _prevBigMapViewport = bigVp;
-                bool isWidescreen = (double)width / Math.Max(1, height) > 1.12;
-                var (selfId, players, markers, lines) = DetectEntities(
-                    rgba, width, height, refMap, bigVp, config.Palette, config.SelfSlot,
-                    anchorSelfAtCenter: false, fullScreenBigMap: isWidescreen && bigVp.Zoom > 1.12,
-                    excludeRect: config.OverlayExcludeRect, detectLines: wantLines);
-                var selfP = players.FirstOrDefault(p => p.Id == selfId);
-                if (selfP is not null) _lastSelfWorldPos = (selfP.X, selfP.Y);
-
-                sw.Stop();
-                return new FrameRecognitionResult(
-                    CaptureState.MapVisible, RecognitionSourceKind.BigMap, refMap.MapId, bigVp,
-                    selfId, true, players, markers, Math.Round(bigVp.Score, 3), sw.ElapsedMilliseconds, bigVp.Path, lines);
+                return BuildBigMapResult(rgba, width, height, refMap, bigVp, config, wantLines, sw);
             }
             _prevBigMapViewport = null;
+
+            // Force Map Re-detect (Ctrl+F8): if current map failed (e.g. player switched maps AND is already zoomed in!),
+            // probe all other official maps one-by-one (strictly 1 map in memory at a time!) until we lock reliably!
+            if (forceRedetectMap)
+            {
+                foreach (var spec in MapCatalog.All)
+                {
+                    if (string.Equals(spec.Id, targetMapId, StringComparison.OrdinalIgnoreCase)) continue;
+                    var candMap = assets.GetPyramid(spec.Id);
+                    var candVp = RegisterBigMap(rgba, width, height, candMap, config.CustomBigMapRoi);
+                    if (candVp.Reliable)
+                    {
+                        _lastMapId = candMap.MapId;
+                        return BuildBigMapResult(rgba, width, height, candMap, candVp, config, wantLines, sw);
+                    }
+                }
+                // Restore original active map if no BigMap was visible on screen
+                refMap = assets.GetPyramid(targetMapId);
+            }
         }
 
         // 2. Try N-Expanded Minimap
@@ -2047,6 +2067,25 @@ public sealed class RecognitionEngine
             config.SelfSlot, true, [], [], 0, sw.ElapsedMilliseconds, "hidden", []);
     }
 
+    private FrameRecognitionResult BuildBigMapResult(
+        byte[] rgba, int width, int height, ReferencePyramid refMap, ViewportRect bigVp,
+        HudConfig config, bool wantLines, Stopwatch sw)
+    {
+        _prevBigMapViewport = bigVp;
+        bool isWidescreen = (double)width / Math.Max(1, height) > 1.12;
+        var (selfId, players, markers, lines) = DetectEntities(
+            rgba, width, height, refMap, bigVp, config.Palette, config.SelfSlot,
+            anchorSelfAtCenter: false, fullScreenBigMap: isWidescreen && bigVp.Zoom > 1.12,
+            excludeRect: config.OverlayExcludeRect, detectLines: wantLines);
+        var selfP = players.FirstOrDefault(p => p.Id == selfId);
+        if (selfP is not null) _lastSelfWorldPos = (selfP.X, selfP.Y);
+
+        sw.Stop();
+        return new FrameRecognitionResult(
+            CaptureState.MapVisible, RecognitionSourceKind.BigMap, refMap.MapId, bigVp,
+            selfId, true, players, markers, Math.Round(bigVp.Score, 3), sw.ElapsedMilliseconds, bigVp.Path, lines);
+    }
+
     // --- Fast Viewport Calibration & Measurement for Manual Line-Drawing Ruler Mode ---
 
     public RulerViewportContext? LocateViewportForRuler(
@@ -2059,7 +2098,8 @@ public sealed class RecognitionEngine
         {
             var thumbs = assets.GetAllThumbnails128();
             var bestMap = IdentifyBestMap(rgba, width, height, thumbs, config.CustomBigMapRoi);
-            if (bestMap is { Score: >= 0.42 })
+            if (bestMap is not null &&
+                (bestMap.Value.Score >= 0.42 || (bestMap.Value.Score >= 0.34 && bestMap.Value.Margin >= 0.08)))
                 targetMapId = bestMap.Value.MapId;
         }
 
